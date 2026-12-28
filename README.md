@@ -59,7 +59,10 @@ Build a rootless package, install only after a recovery path is ready, and test 
 ## Current status
 
 - Scheme A selected.
-- No working tweak or installable package exists yet.
+- A0 rootless Theos scaffold and GitHub Actions build workflow have been added.
+- The A0 runtime is intentionally inert: it has no touch monitoring, SpringBoard hooks, power assertions, private API calls, or wake actions.
+- The scaffold is intended only to validate packaging and CI. It is not a working Tap to Wake tweak.
+- CI execution and a successful `.deb` build have not yet been verified.
 - No claim is made that software touch detection is currently possible on this iPadOS build.
 - Earlier broad `ioreg` commands were terminated by the device; this does not establish whether the touch controller supports the required behavior.
 
