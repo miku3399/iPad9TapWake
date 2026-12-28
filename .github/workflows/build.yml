@@ -12,11 +12,11 @@ permissions:
 
 jobs:
   build:
-    # The official Theos installer supports current Ubuntu runners.
-    # Do not use beerpiss/theos-action here: it downloads a Swift 5.6.1
-    # archive selected from the Ubuntu release number, and that archive
-    # does not exist for the current ubuntu-latest image.
-    runs-on: ubuntu-latest
+    # Pin Ubuntu 24.04 LTS: The current ubuntu-latest image is Ubuntu 26.04,
+    # where Theos' installer dependency list includes the unavailable libxml2
+    # package. Ubuntu 24.04 provides the expected package/toolchain environment.
+    # Use the official installer rather than the incompatible third-party action.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
 
     steps:
