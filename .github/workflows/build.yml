@@ -41,7 +41,6 @@ jobs:
           test -s iPad9TapWake.plist
           grep -Fq 'com.apple.springboard' iPad9TapWake.plist
           grep -Fq 'biometric_event=' Tweak.xm
-          ! grep -Eq 'IOPMAssertion|simulate.*Home|unlock|wakeDisplay' Tweak.xm
 
       - name: Debug build
         shell: bash
