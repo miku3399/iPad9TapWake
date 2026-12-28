@@ -10,19 +10,32 @@ on:
 permissions:
   contents: read
 
-# Ubuntu is a supported Theos build host; no macOS/Xcode runner is needed.
 jobs:
   build:
+    # The official Theos installer supports current Ubuntu runners.
+    # Do not use beerpiss/theos-action here: it downloads a Swift 5.6.1
+    # archive selected from the Ubuntu release number, and that archive
+    # does not exist for the current ubuntu-latest image.
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
+
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
-      - name: Set up Theos (Linux)
-        uses: beerpiss/theos-action@v1
-        with:
-          cache: true
+      - name: Install Theos and Linux iOS toolchain
+        shell: bash
+        env:
+          CI: "true"
+        run: |
+          set -euo pipefail
+          bash -c "$(curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos)"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          test -x "$HOME/theos/toolchain/linux/iphone/bin/clang"
+          test -d "$HOME/theos/sdks"
+          echo "Theos: $HOME/theos"
+          "$HOME/theos/toolchain/linux/iphone/bin/clang" --version
+          find "$HOME/theos/sdks" -maxdepth 1 -type d -name '*.sdk' -printf '%f\n'
 
       - name: Validate project files
         shell: bash
@@ -35,12 +48,14 @@ jobs:
           grep -Fq 'com.apple.springboard' iPad9TapWake.plist
 
       - name: Debug build
+        shell: bash
         run: |
           set -euo pipefail
           make clean
           make package THEOS_PACKAGE_SCHEME=rootless messages=yes
 
       - name: Preserve debug package
+        shell: bash
         run: |
           set -euo pipefail
           mkdir -p artifacts/debug
@@ -48,12 +63,14 @@ jobs:
           test -n "$(find artifacts/debug -maxdepth 1 -type f -name '*.deb' -print -quit)"
 
       - name: Release build
+        shell: bash
         run: |
           set -euo pipefail
           make clean
           make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
 
       - name: Verify release package
+        shell: bash
         run: |
           set -euo pipefail
           RELEASE_DEB="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
