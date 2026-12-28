@@ -16,10 +16,22 @@ The public Triggr 1.x source contains two distinct Touch ID paths in `Tweak/Twea
 
 - Around lines 1341–1350, it hooks `performDoubleTapUpActions`. Its own comment says this is a light double tap on the Touch ID sensor, without a click, and that iOS 16.7 was verified. The method is the system's Reachability-related double-tap action; it is not documented as a screen-off wake callback.
 - Around lines 1817–1836, it hooks `SBUIBiometricResource -_notifyObserversOfEvent:`. The source comments identify event values 1/6 as finger-down/rest, 4 as a match, and 2/10 as no-match. It only processes these events when the corresponding trigger is assigned. This is a biometric observer event path, not proof that the sensor reports a finger contact while the device is asleep.
-- The source has separate lock-button/backlight handling. That is a physical button wake path and must not be mistaken for a Touch ID touch-only wake path.
 - The inspected Touch ID methods do not themselves request display wake. No screen-off Touch ID wake implementation was found in these inspected sections.
+- The source has separate lock-button/backlight handling. That is a physical button wake path and must not be mistaken for a Touch ID touch-only wake path.
 
 Source: https://github.com/Jond-ie/triggr/blob/main/Tweak/Tweak.x
+
+### Latest upstream documentation check (2026-12-28)
+
+- Triggr's current public documentation still describes `Finger Rest` and `Finger Match (Lock Screen)` as Touch ID events that run alongside the normal unlock flow.
+- Its dark-screen wake note is specifically about a lock/side-button press that begins while the screen is dark. It does not say that a Touch ID finger-rest event wakes the display.
+- The current Triggr project site says triggers are inactive unless assigned and describes the design as having no polling. This is consistent with an event-driven design, but it does not establish that a biometric rest event is delivered during device sleep.
+- A targeted search of the public Triggr issue tracker for screen-off / display-off / wake discussion returned no matching issues. This is only an absence of a public issue result, not evidence that the feature is impossible.
+
+References:
+- https://github.com/Jond-ie/triggr
+- https://jond-ie.github.io/repo/triggr/
+- https://github.com/Jond-ie/libtriggr
 
 ### Hardware / version coverage
 
@@ -27,11 +39,6 @@ Source: https://github.com/Jond-ie/triggr/blob/main/Tweak/Tweak.x
 - The README's tested-device table includes an A13 Home/Touch ID iPhone SE (2nd generation) on iOS 17.5.1. It does **not** identify that test device as an iPad 9. This is useful nearby evidence, not direct validation of iPad12,1 / iPadOS 17.7.
 - Triggr 2.x is closed source; its 1.x source is GPL-3.0. Its source is useful for understanding the event path, but we should not copy its code into this project without checking license obligations and compatibility.
 - Apple's documented Touch ID flow does not promise a screen-off, touch-only wake event.
-
-References:
-- https://github.com/Jond-ie/triggr
-- https://jond-ie.github.io/repo/triggr/
-- https://github.com/Jond-ie/libtriggr
 
 ## Feasibility question
 
