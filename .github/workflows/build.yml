@@ -1,0 +1,59 @@
+name: Build iPad9TapWake
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Theos
+        uses: beerpiss/theos-action@v1
+        with:
+          cache: true
+
+      - name: Validate project metadata
+        run: |
+          plutil -lint -s iPad9TapWake.plist
+          test -s Makefile
+          test -s control
+          test -s Tweak.xm
+
+      - name: Debug build
+        run: |
+          make clean
+          make package THEOS_PACKAGE_SCHEME=rootless messages=yes
+
+      - name: Preserve debug package
+        run: |
+          mkdir -p artifacts/debug
+          find packages -maxdepth 1 -name '*.deb' -exec cp {} artifacts/debug/ \;
+
+      - name: Release build
+        run: |
+          make clean
+          make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
+
+      - name: Verify package exists
+        run: |
+          test -n "$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
+          dpkg-deb --info "$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: iPad9TapWake-rootless-build
+          path: |
+            packages/*.deb
+            artifacts/debug/*.deb
+          if-no-files-found: error
