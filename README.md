@@ -60,6 +60,7 @@ Build a rootless package, install only after a recovery path is ready, and test 
 
 - Scheme A selected.
 - A0 rootless Theos scaffold and GitHub Actions build workflow have been added.
+- Linux CI uses the official Theos installer and its Linux iOS toolchain; it no longer uses the third-party `beerpiss/theos-action`.
 - The A0 runtime is intentionally inert: it has no touch monitoring, SpringBoard hooks, power assertions, private API calls, or wake actions.
 - The scaffold is intended only to validate packaging and CI. It is not a working Tap to Wake tweak.
 - CI execution and a successful `.deb` build have not yet been verified.
