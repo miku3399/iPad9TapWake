@@ -1,8 +1,8 @@
 Package: com.miku3399.ipad9tapwake
-Name: iPad9TapWake
-Version: 0.1.0
+Name: iPad9TapWake Diagnostic
+Version: 0.2.0~diagnostic1
 Architecture: iphoneos-arm64
-Description: Experimental SmartTap-style double-tap-to-wake research tweak for iPad 9.
+Description: Diagnostic-only Touch ID event logger for iPad 9; does not wake or unlock.
 Maintainer: miku3399
 Author: miku3399
 Section: Tweaks
