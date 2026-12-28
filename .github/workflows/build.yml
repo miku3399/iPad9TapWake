@@ -1,8 +1,8 @@
-name: Build iPad9TapWake
+name: Build iPad9TapWake Diagnostic
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, diagnostic/touchid-event-logger ]
   pull_request:
     branches: [ main ]
   workflow_dispatch:
@@ -12,10 +12,6 @@ permissions:
 
 jobs:
   build:
-    # Pin Ubuntu 24.04 LTS: The current ubuntu-latest image is Ubuntu 26.04,
-    # where Theos' installer dependency list includes the unavailable libxml2
-    # package. Ubuntu 24.04 provides the expected package/toolchain environment.
-    # Use the official installer rather than the incompatible third-party action.
     runs-on: ubuntu-24.04
     timeout-minutes: 45
 
@@ -33,9 +29,7 @@ jobs:
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
           test -x "$HOME/theos/toolchain/linux/iphone/bin/clang"
           test -d "$HOME/theos/sdks"
-          echo "Theos: $HOME/theos"
           "$HOME/theos/toolchain/linux/iphone/bin/clang" --version
-          find "$HOME/theos/sdks" -maxdepth 1 -type d -name '*.sdk' -printf '%f\n'
 
       - name: Validate project files
         shell: bash
@@ -46,6 +40,8 @@ jobs:
           test -s Tweak.xm
           test -s iPad9TapWake.plist
           grep -Fq 'com.apple.springboard' iPad9TapWake.plist
+          grep -Fq 'biometric_event=' Tweak.xm
+          ! grep -Eq 'IOPMAssertion|simulate.*Home|unlock|wakeDisplay' Tweak.xm
 
       - name: Debug build
         shell: bash
@@ -80,7 +76,7 @@ jobs:
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: iPad9TapWake-rootless-linux
+          name: iPad9TapWake-diagnostic-rootless-linux
           path: |
             packages/*.deb
             artifacts/debug/*.deb
