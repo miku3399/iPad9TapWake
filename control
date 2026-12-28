@@ -1,0 +1,9 @@
+Package: com.miku3399.ipad9tapwake
+Name: iPad9TapWake
+Version: 0.1.0
+Architecture: iphoneos-arm64
+Description: Experimental SmartTap-style double-tap-to-wake research tweak for iPad 9.
+Maintainer: miku3399
+Author: miku3399
+Section: Tweaks
+Depends: firmware (>= 15.0), ellekit
