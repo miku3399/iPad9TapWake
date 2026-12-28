@@ -10,49 +10,60 @@ on:
 permissions:
   contents: read
 
+# Ubuntu is a supported Theos build host; no macOS/Xcode runner is needed.
 jobs:
   build:
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Theos
+      - name: Set up Theos (Linux)
         uses: beerpiss/theos-action@v1
         with:
           cache: true
 
-      - name: Validate project metadata
+      - name: Validate project files
+        shell: bash
         run: |
-          plutil -lint -s iPad9TapWake.plist
+          set -euo pipefail
           test -s Makefile
           test -s control
           test -s Tweak.xm
+          test -s iPad9TapWake.plist
+          grep -Fq 'com.apple.springboard' iPad9TapWake.plist
 
       - name: Debug build
         run: |
+          set -euo pipefail
           make clean
           make package THEOS_PACKAGE_SCHEME=rootless messages=yes
 
       - name: Preserve debug package
         run: |
+          set -euo pipefail
           mkdir -p artifacts/debug
-          find packages -maxdepth 1 -name '*.deb' -exec cp {} artifacts/debug/ \;
+          find packages -maxdepth 1 -type f -name '*.deb' -exec cp {} artifacts/debug/ \;
+          test -n "$(find artifacts/debug -maxdepth 1 -type f -name '*.deb' -print -quit)"
 
       - name: Release build
         run: |
+          set -euo pipefail
           make clean
           make package THEOS_PACKAGE_SCHEME=rootless FINALPACKAGE=1
 
-      - name: Verify package exists
+      - name: Verify release package
         run: |
-          test -n "$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
-          dpkg-deb --info "$(find packages -maxdepth 1 -name '*.deb' -print -quit)"
+          set -euo pipefail
+          RELEASE_DEB="$(find packages -maxdepth 1 -type f -name '*.deb' -print -quit)"
+          test -n "$RELEASE_DEB"
+          dpkg-deb --info "$RELEASE_DEB"
 
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: iPad9TapWake-rootless-build
+          name: iPad9TapWake-rootless-linux
           path: |
             packages/*.deb
             artifacts/debug/*.deb
