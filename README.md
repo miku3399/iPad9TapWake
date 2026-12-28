@@ -10,8 +10,8 @@ Experimental project for iPad 9 (iPad12,1 / iPad12,2), iPadOS 17.7, Dopamine 3 R
 
 A genuine low-power touch-wake path requires all of the following:
 
-1. The touch controller supports a low-power gesture / proximity / double-tap mode.
-2. The controller can keep a wake-capable interrupt asserted while the application processor is asleep.
+1. The touch controller supports a low-power gesture / double-tap mode.
+2. The controller can generate a wake-capable interrupt while the application processor is asleep.
 3. The iPad 9 board wiring and power-management configuration route that interrupt as a system wake source.
 4. Apple's iPadOS 17.7 touch driver and power-management stack expose or internally configure that mode.
 5. A third-party tweak can request the supported mode without fighting the system's power policy.
@@ -24,28 +24,20 @@ Apple's public iPad 9 specifications identify the A13 Bionic chip and Multi-Touc
 
 Therefore the key unknown is whether this model's touch controller, board and iPadOS driver expose a wake-capable low-power mode. Public specifications do not settle that question.
 
-### On-device, read-only evidence collection
+### First on-device inventory (read-only)
 
-Run these over SSH / NewTerm while the device is awake, then repeat after the screen has been locked and gone dark. Connect again after waking with the top or Home button. Save both outputs and compare:
+Run these over SSH / NewTerm while the iPad is awake. This identifies visible IORegistry service names and properties; it does **not** prove that a low-power wake interrupt exists.
 
     uname -a
-    sw_vers 2>/dev/null || true
-    ioreg -p IOService -l -w0 > /var/mobile/awake-ioreg.txt
-    grep -Ei 'touch|digitizer|multitouch|hid|i2c|spi|gpio|wake|interrupt' /var/mobile/awake-ioreg.txt | head -n 250
+    ioreg -p IOService -l -w0 | grep -Ei 'touch|digitizer|multitouch|hid|i2c|spi|gpio|wake|interrupt' | head -n 250
 
-After the dark-screen interval, wake the iPad with a physical button and run:
-
-    ioreg -p IOService -l -w0 > /var/mobile/after-sleep-ioreg.txt
-    grep -Ei 'touch|digitizer|multitouch|hid|i2c|spi|gpio|wake|interrupt' /var/mobile/after-sleep-ioreg.txt | head -n 250
-    diff -u /var/mobile/awake-ioreg.txt /var/mobile/after-sleep-ioreg.txt | head -n 300
-
-These snapshots are clues only. IORegistry may omit private controller details, and a device disappearing or changing state does not by itself prove whether its interrupt is wake-capable. Do not change power properties or write to controller registers during this investigation.
+Please send the complete output. Do not change power properties or write to controller registers.
 
 ### Decision gate
 
 - **Evidence of a controller low-power gesture mode plus wake routing:** investigate whether the existing driver has a supported control path; do not write raw registers.
 - **Controller is powered down and no wake source exists:** scheme B is not achievable by a normal tweak. Reconsider a higher-power SmartTap-style software path, with explicit battery trade-offs.
-- **Evidence inconclusive:** do not claim support; gather a device sysdiagnose / relevant kernel logs and identify the exact touch-controller driver before implementation.
+- **Evidence inconclusive:** identify the exact touch-controller driver and inspect the matching iPadOS 17.7 kernel components before implementation.
 
 ### Important distinction
 
