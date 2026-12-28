@@ -2,32 +2,50 @@
 
 ## Goal
 
-On iPad 9 (A13 / iPad12,1, Home button with Touch ID), a light touch on the Home/Touch ID sensor while the display is off should wake the display and leave the device on the Lock Screen. It must not synthesize a Home-button press, bypass authentication, or unlock the device.
+On iPad 9 (A13 / iPad12,1, Home button with Touch ID), a light touch on the Home/Touch ID sensor while the display is off should wake the display and leave the device on the Lock Screen. It must not synthesize a mechanical Home-button press, bypass authentication, or unlock the device.
 
 ## Current baseline
 
-The `main` branch remains the inert A0 scaffold. Do not change its runtime behavior as part of this research branch.
+The `main` branch remains the inert A0 scaffold. This research branch does not change its runtime behavior.
 
 ## Findings
 
-- Apple's documented Touch ID flow on a Home-button iPad describes pressing the Home button with a registered finger to unlock. The documentation does not promise a screen-off, touch-only wake event.
-- Triggr's public README documents Touch ID triggers named `Finger Rest`, `Finger Match (Lock Screen)`, and `Light Double Tap`. Its README says Finger Rest/Match run alongside unlocking, while Light Double Tap replaces Reachability. These are useful evidence that Touch ID-related events can be surfaced while the Lock Screen is active, but they do not establish that a touch event is delivered while the display is off / the device is suspended.
-- Triggr's README lists a manually tested A13 Home/Touch ID device on iOS 17.5.1. This is close to, but not the same as, this project's iPadOS 17.7 target.
-- The existence of a Touch ID match/rest event must not be confused with a raw capacitive contact event. A match event may require a registered finger and an authentication flow; it is not sufficient for the requested behavior.
+### Triggr source-code inspection
+
+The public Triggr 1.x source contains two distinct Touch ID paths in `Tweak/Tweak.x`:
+
+- Around lines 1341–1350, it hooks `performDoubleTapUpActions`. Its own comment says this is a light double tap on the Touch ID sensor, without a click, and that iOS 16.7 was verified. The method is the system's Reachability-related double-tap action; it is not documented as a screen-off wake callback.
+- Around lines 1817–1836, it hooks `SBUIBiometricResource -_notifyObserversOfEvent:`. The source comments identify event values 1/6 as finger-down/rest, 4 as a match, and 2/10 as no-match. It only processes these events when the corresponding trigger is assigned. This is a biometric observer event path, not proof that the sensor reports a finger contact while the device is asleep.
+- The source has separate lock-button/backlight handling. That is a physical button wake path and must not be mistaken for a Touch ID touch-only wake path.
+- The inspected Touch ID methods do not themselves request display wake. No screen-off Touch ID wake implementation was found in these inspected sections.
+
+Source: https://github.com/Jond-ie/triggr/blob/main/Tweak/Tweak.x
+
+### Hardware / version coverage
+
+- Triggr's public README documents Touch ID triggers named `Finger Rest`, `Finger Match (Lock Screen)`, and `Light Double Tap`.
+- The README's tested-device table includes an A13 Home/Touch ID iPhone SE (2nd generation) on iOS 17.5.1. It does **not** identify that test device as an iPad 9. This is useful nearby evidence, not direct validation of iPad12,1 / iPadOS 17.7.
+- Triggr 2.x is closed source; its 1.x source is GPL-3.0. Its source is useful for understanding the event path, but we should not copy its code into this project without checking license obligations and compatibility.
+- Apple's documented Touch ID flow does not promise a screen-off, touch-only wake event.
+
+References:
+- https://github.com/Jond-ie/triggr
+- https://jond-ie.github.io/repo/triggr/
+- https://github.com/Jond-ie/libtriggr
 
 ## Feasibility question
 
-The decisive unknown is whether iPadOS 17.7 exposes a non-authenticating Touch ID contact/rest event while the display is off, and whether that event can wake the application processor / display without simulating a mechanical Home press.
+The decisive unknown is whether iPadOS 17.7 exposes a non-authenticating Touch ID contact/rest event while the display is fully off, and whether the relevant hardware / system can wake the display from that event without simulating a mechanical Home press.
 
-If the Touch ID subsystem only reports events after the device has already awakened, or if it does not report a non-authenticating contact while suspended, a SpringBoard tweak alone cannot reliably implement this feature. Polling from a suspended process is not a viable substitute and would risk battery drain.
+If Touch ID reports the event only after the device has already awakened, or does not report non-authenticating contact while suspended, a SpringBoard tweak alone cannot reliably implement this feature. Polling from a suspended process is not a viable substitute and would risk battery drain.
 
 ## Staged research plan
 
-1. **Static research only:** inspect public documentation and source where available. Do not hook private Touch ID services speculatively.
-2. **Screen-on event validation:** if a known-safe, compatible test setup is available, verify whether Touch ID rest/match callbacks can be distinguished from the mechanical Home-button press while the Lock Screen is visible.
-3. **Screen-off event validation:** determine whether the same event is delivered after the display has been off for a meaningful idle interval. Record whether the device was charging and whether the screen had fully slept.
-4. **Wake path validation:** only if a genuine screen-off event exists, investigate a supported SpringBoard display-wake request that returns to the Lock Screen. Do not synthesize a Home press or invoke unlock APIs.
-5. **Safety gate:** keep the feature disabled by default, add a master kill switch, and test on a recoverable setup. Do not install experimental builds on the daily-use device until a crash-free test package is verified.
+1. **Static research:** inspect public source and documented behavior. Do not hook private Touch ID services speculatively.
+2. **Screen-on event validation:** on a compatible test setup, establish whether Finger Rest can be distinguished from a mechanical Home press while the Lock Screen is visible.
+3. **Screen-off event validation:** determine whether a real Finger Rest callback occurs after the display has been off long enough to enter its normal idle state. Distinguish a display-off state from a device that has merely dimmed.
+4. **Wake-path validation:** only if a genuine screen-off event exists, investigate a supported SpringBoard display-wake request that returns to the Lock Screen. Do not synthesize a Home press or invoke unlock APIs.
+5. **Safety gate:** keep any experimental feature disabled by default, provide a master kill switch, and test on a recoverable setup. Do not install an experimental build on the daily-use iPad until a crash-free test package is verified.
 
 ## Acceptance criteria
 
@@ -40,4 +58,4 @@ If the Touch ID subsystem only reports events after the device has already awake
 
 ## Current conclusion
 
-**Not yet proven feasible on iPad 9 / iPadOS 17.7.** The Triggr project is a useful reference for Touch ID event handling and target-device coverage, but its documented triggers do not prove screen-off wake support. This branch intentionally contains research notes only; it does not claim to implement the feature.
+**Not yet proven feasible on iPad 9 / iPadOS 17.7.** Triggr provides a concrete, publicly inspectable Touch ID event reference, but its documented implementation does not establish screen-off wake support. The next meaningful experiment is to validate whether the Finger Rest event is delivered while the display is fully off; without that event, adding a display-wake call would be premature. This branch contains research notes only and does not claim to implement the feature.
