@@ -1,48 +1,68 @@
 # iPad9TapWake
 
-Experimental project for iPad 9 (iPad12,1 / iPad12,2), iPadOS 17.7, Dopamine 3 Rootless.
+Experimental rootless jailbreak tweak project for iPad 9 (iPad12,1 / iPad12,2), iPadOS 17.7, Dopamine 3 / ElleKit.
 
-## Phase 1: hardware low-power touch-wake feasibility (方案 B)
+## Selected approach: Scheme A — SmartTap-style software touch detection
 
-**Status: not yet proven. No tweak or package is claimed to enable Tap to Wake.**
+The project is switching from the unproven hardware low-power interrupt path (Scheme B) to a SmartTap-style software approach.
 
-### What must be true for方案 B
+### Intended behavior
 
-A genuine low-power touch-wake path requires all of the following:
+- Detect a deliberate double tap while the display is off.
+- Wake the display through the system's supported/private wake path, without attempting to unlock the device or bypass passcode.
+- Provide a master enable switch and conservative power-saving controls.
+- Keep the initial implementation limited to double-tap-to-wake. No swipe gestures, app launching, unlock actions, or unrelated features.
 
-1. The touch controller supports a low-power gesture / double-tap mode.
-2. The controller can generate a wake-capable interrupt while the application processor is asleep.
-3. The iPad 9 board wiring and power-management configuration route that interrupt as a system wake source.
-4. Apple's iPadOS 17.7 touch driver and power-management stack expose or internally configure that mode.
-5. A third-party tweak can request the supported mode without fighting the system's power policy.
+### Important power trade-off
 
-A normal SpringBoard tweak cannot create a hardware wake interrupt or change controller firmware capabilities. Polling from a user process is not a substitute: the process is suspended during deep sleep.
+SmartTap X's published description says it uses the digitizer while the display is off and prevents idle sleep for a configured period. This is not equivalent to a hardware low-power wake interrupt and can increase standby battery use.
 
-### Current public-evidence assessment
+Reference: https://limneos.net/smarttapx/ (published compatibility: iOS 11.0–14.8).
 
-Apple's public iPad 9 specifications identify the A13 Bionic chip and Multi-Touch display, but do not identify the touch-controller part number, low-power gesture modes, or a touch wake interrupt. Apple's Tap to Wake documentation describes the feature on supported iPad models, but does not document iPad 9 as supporting it.
+The iPad 9 / iPadOS 17.7 combination is outside that published compatibility range. The old tweak's implementation must not be assumed to work on this device or copied blindly.
 
-Therefore the key unknown is whether this model's touch controller, board and iPadOS driver expose a wake-capable low-power mode. Public specifications do not settle that question.
+### Power-saving design goals
 
-### First on-device inventory (read-only)
+1. Default to disabled after installation until the user enables it.
+2. Provide an immediate master kill switch.
+3. Support an inactivity timeout so touch monitoring is not kept active indefinitely.
+4. Provide a charging-only mode and optional scheduled active hours if they can be implemented reliably.
+5. Avoid keeping the display illuminated; do not claim zero battery impact.
+6. If the required touch path cannot remain available safely on iPadOS 17.7, fail closed (feature off) rather than repeatedly crashing SpringBoard or causing a respring loop.
 
-Run these over SSH / NewTerm while the iPad is awake. This identifies visible IORegistry service names and properties; it does **not** prove that a low-power wake interrupt exists.
+### Compatibility and safety constraints
 
-    uname -a
-    ioreg -p IOService -l -w0 | grep -Ei 'touch|digitizer|multitouch|hid|i2c|spi|gpio|wake|interrupt' | head -n 250
+- Target: iPad 9, iPadOS 17.7, Dopamine 3 Rootless, ElleKit.
+- The package must use rootless paths and correct arm64/arm64e-compatible build settings as required by the target toolchain.
+- Do not assume SmartTap X supports iOS 17.7; its published support ends at iOS 14.8.
+- Do not write raw touch-controller registers, patch firmware, or change undocumented power properties.
+- Do not attempt to unlock the device. A detected gesture may only request display wake; normal passcode / authentication remains in force.
+- Any SpringBoard hook must be guarded, minimal, and removable. Test with a kill switch before enabling background monitoring.
 
-Please send the complete output. Do not change power properties or write to controller registers.
+## Implementation milestones
 
-### Decision gate
+### A0 — Project skeleton
+Create a minimal Theos rootless project, package metadata, preference pane, and a default-off switch. No touch monitoring in this milestone.
 
-- **Evidence of a controller low-power gesture mode plus wake routing:** investigate whether the existing driver has a supported control path; do not write raw registers.
-- **Controller is powered down and no wake source exists:** scheme B is not achievable by a normal tweak. Reconsider a higher-power SmartTap-style software path, with explicit battery trade-offs.
-- **Evidence inconclusive:** identify the exact touch-controller driver and inspect the matching iPadOS 17.7 kernel components before implementation.
+### A1 — Runtime and compatibility investigation
+Identify safe, supported-in-context iPadOS 17.7 touch event and display wake interfaces. Verify which process remains available during screen-off / idle states. Do not infer sleep behavior from an awake IORegistry snapshot.
 
-### Important distinction
+### A2 — Foreground gesture prototype
+Validate double-tap recognition while the device is awake and screen is active. This is only gesture logic validation, not tap-to-wake.
 
-SmartTap-style software detection and hardware low-power interrupt wake are different designs. Keeping the touch stack active can detect taps but may prevent the deepest idle state. Hardware interrupt wake could be more efficient, but only if the controller, board and driver already support it.
+### A3 — Screen-off monitoring experiment
+Only after A1 identifies a viable path, test screen-off digitizer monitoring with a short timeout and a kill switch. Measure standby behavior and confirm no SpringBoard crash/respring loop.
 
-## Build status
+### A4 — Rootless package and staged test
+Build a rootless package, install only after a recovery path is ready, and test with the feature disabled by default. Do not distribute as working until screen-off wake is verified on the target iPad.
 
-No Theos tweak is included yet. The first milestone is evidence collection and driver capability identification. Building a settings UI or installable package before that would risk shipping a control that cannot wake the display.
+## Current status
+
+- Scheme A selected.
+- No working tweak or installable package exists yet.
+- No claim is made that software touch detection is currently possible on this iPadOS build.
+- Earlier broad `ioreg` commands were terminated by the device; this does not establish whether the touch controller supports the required behavior.
+
+## Why this is staged
+
+A SpringBoard tweak cannot receive touch events if the digitizer and relevant event path are fully powered down. A user-space polling loop is not a reliable solution during deep idle because the process may be suspended. The implementation must first establish a real event path and a safe wake request before enabling screen-off monitoring.
